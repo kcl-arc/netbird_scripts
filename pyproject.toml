@@ -1,17 +1,23 @@
 [project]
 name = "netbird-scripts"
 version = "0.1.0"
-description = "Add your description here"
+description = "Various Netbird scripts."
 readme = "README.md"
 authors = [
     { name = "Xand Meaden", email = "xand.meaden@kcl.ac.uk" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "sci-common>=1.43.0,<2",
+]
 
 [project.scripts]
-netbird-scripts = "netbird_scripts:main"
+manage_setup_keys = "netbird_scripts:manage_setup_keys"
 
 [build-system]
 requires = ["uv_build>=0.12.19,<0.13.0"]
 build-backend = "uv_build"
+
+[[tool.uv.index]]
+name = "py-sci-common"
+url = "https://gitlab.er.kcl.ac.uk/api/v4/projects/18/packages/pypi/simple"
