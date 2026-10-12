@@ -6,7 +6,7 @@ import yaml
 from sci_common.utils import fix_certifi_pem
 from sci_common.vault import VaultClient
 
-def manage_setup_keys():
+def nb_setup_keys():
     parser = argparse.ArgumentParser(description="Manage Netbird setup keys in Vault.")
     parser.add_argument("--mode", choices=["check", "update"], default="check")
     args = parser.parse_args()

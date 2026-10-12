@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.scripts]
-manage_setup_keys = "netbird_scripts:manage_setup_keys"
+nb_setup_keys = "netbird_scripts:nb_setup_keys"
 
 [build-system]
 requires = ["uv_build>=0.12.19,<0.13.0"]
