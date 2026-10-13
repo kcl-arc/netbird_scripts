@@ -9,6 +9,7 @@ authors = [
 requires-python = ">=3.14"
 dependencies = [
     "sci-common>=1.43.0,<2",
+    "python-ldap>=3.4.4",
 ]
 
 [project.scripts]
