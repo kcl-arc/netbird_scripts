@@ -5,6 +5,8 @@ import sys
 import syslog
 import yaml
 
+ldapconn = None
+
 def query_ldap_with_paging(
     base_dn, search_filter, attributes, output_object=None, page_size=1000
 ):
@@ -66,6 +68,8 @@ def query_ldap_with_paging(
     return output_array
 
 def main():
+    global ldapconn
+
     try:
         with open("/etc/netbird/netbird_scripts.yaml") as fh:
             config = yaml.safe_load(fh)
