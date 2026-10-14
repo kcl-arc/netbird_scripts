@@ -205,7 +205,7 @@ def manage_groups():
     netbird_groups = get_netbird_groups()
     netbird_users_by_email = get_netbird_users()
     netbird_peers = get_netbird_peers()
-    ldap_groups = config.get("ldap_groups", [])
+    ldap_groups = config.get("ldap_sync_groups", [])
     user_peers = {}
     for peer_id, peer in netbird_peers.items():
         if peer["user_id"] not in user_peers:
@@ -219,8 +219,9 @@ def manage_groups():
             if user_email in netbird_users_by_email:
                 if netbird_users_by_email[user_email]["id"] in user_peers:
                     group_peers.extend(user_peers[netbird_users_by_email[user_email]["id"]])
-        if group_name in netbird_groups and netbird_group_needs_update(netbird_groups[group_name], group_peers):
-            update_netbird_group(group_name, group_peers)
+        if group_name in netbird_groups:
+            if netbird_group_needs_update(netbird_groups[group_name], group_peers):
+                update_netbird_group(netbird_groups[group_name]["id"], group_name, group_peers)
         else:
             create_netbird_group(group_name, group_peers)
 
