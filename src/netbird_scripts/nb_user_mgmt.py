@@ -1,6 +1,3 @@
-#!/usr/bin/python3
-from tokenize import group
-
 import ldap
 import requests
 import sys
