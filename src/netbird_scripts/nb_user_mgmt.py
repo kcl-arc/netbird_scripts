@@ -246,7 +246,7 @@ def manage_users():
 
     valid_users = get_ldap_group_members(config['ldap_access_group'])
 
-    for user_email, user in get_netbird_users():
+    for user_email, user in get_netbird_users().items():
         if user["pending_approval"]:
             if user_email in valid_users:
                 try:
