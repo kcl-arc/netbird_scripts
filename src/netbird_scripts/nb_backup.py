@@ -13,9 +13,9 @@ def main():
         sys.exit(f"Failed to load config: {e}")
 
     os.environ["NETBIRD_TOKEN"] = config["api_key"]
-    subprocess.run(
+    subprocess.run([
         "netbird_sync",
         "--api-url", "https://%s" % config["public_fqdn"],
         "--repo", BACKUP_DIR,
-    )
+    ])
     subprocess.run(["git", "-C", BACKUP_DIR, "push"])
