@@ -164,9 +164,12 @@ def get_netbird_peers(config):
 def netbird_group_needs_update(group, expected_peers):
     if len(expected_peers) != group["peers_count"]:
         return True
-    for peer in group["peers"]:
-        if peer["id"] not in expected_peers:
-            return True
+    if group["peers"] is None and len(expected_peers) > 0:
+        return True
+    if group["peers"] is not None:
+        for peer in group["peers"]:
+            if peer["id"] not in expected_peers:
+                return True
     return False
 
 def get_ldap_group_members(ldapconn, config, group_name):
