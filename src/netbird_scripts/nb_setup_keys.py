@@ -2,9 +2,39 @@ import argparse
 import os
 import requests
 import sys
+import syslog
 import yaml
 from sci_common.utils import fix_certifi_pem
 from sci_common.vault import VaultClient
+
+def create_netbird_group(config, group_name, peer_ids, resources=[]):
+    try:
+        result = requests.post(
+            f"https://{config['public_fqdn']}/api/groups",
+            headers={"Authorization": f"Bearer {config['api_key']}"},
+            json={
+                "name": group_name,
+                "peers": peer_ids,
+                "resources": resources,
+            },
+        )
+    except Exception as e:
+        syslog.syslog(
+            syslog.LOG_ERR,
+            f"Failed to create group {group_name} via Netbird API: {e}",
+        )
+        return False
+    if result.status_code != 200:
+        syslog.syslog(
+            syslog.LOG_ERR,
+            f"Failed to create group {group_name} via Netbird API: {result.text}",
+        )
+        return False
+    syslog.syslog(
+        syslog.LOG_INFO,
+        f"Created group {group_name} with peers {peer_ids} and resources {resources}",
+    )
+    return True
 
 def get_netbird_groups(config):
     try:
@@ -56,6 +86,10 @@ def main():
             if data["name"] not in keys_existing:
                 if args.mode == "check":
                     sys.exit("Setup key %s is missing in Vault." % data["name"])
+                if len(data.get("auto_groups", [])) > 0:
+                    for group in data["auto_groups"]:
+                        if group not in netbird_groups:
+                            create_netbird_group(config, group, [])
                 try:
                     result = requests.post(
                         "https://%s/api/setup-keys" % config["public_fqdn"],
