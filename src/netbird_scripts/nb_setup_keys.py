@@ -90,6 +90,7 @@ def main():
                     for group in data["auto_groups"]:
                         if group not in netbird_groups:
                             create_netbird_group(config, group, [])
+                            netbird_groups = get_netbird_groups(config)
                 try:
                     result = requests.post(
                         "https://%s/api/setup-keys" % config["public_fqdn"],
