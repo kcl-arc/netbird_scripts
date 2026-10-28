@@ -6,6 +6,19 @@ import yaml
 from sci_common.utils import fix_certifi_pem
 from sci_common.vault import VaultClient
 
+def get_netbird_groups(config):
+    try:
+        data = requests.get(
+            f"https://{config['public_fqdn']}/api/groups",
+            headers={"Authorization": f"Bearer {config['api_key']}"},
+        ).json()
+    except Exception as e:
+        sys.exit(f"Failed to fetch groups from Netbird API: {e}")
+    netbird_groups = {}
+    for group in data:
+        netbird_groups[group["name"]] = group
+    return netbird_groups
+
 def main():
     parser = argparse.ArgumentParser(description="Manage Netbird setup keys in Vault.")
     parser.add_argument("--mode", choices=["check", "update"], default="check")
@@ -15,8 +28,6 @@ def main():
         fix_certifi_pem()
     except Exception as e:
         sys.exit("Failed to fix certifi.pem: %s" % str(e))
-
-    keys_wanted = {}
 
     with open("/etc/netbird/netbird_scripts.yaml") as fh:
         config = yaml.safe_load(fh)
@@ -35,6 +46,8 @@ def main():
     except Exception as e:
         sys.exit("Failed to list existing keys in Vault: %s" % str(e))
 
+    netbird_groups = get_netbird_groups(config)
+
     for entry in os.scandir("/etc/netbird/setup_keys"):
         if entry.is_file() and entry.name.endswith(".yaml"):
             with open(entry.path) as fh:
@@ -51,7 +64,7 @@ def main():
                             "name": data["name"],
                             "type": data.get("type", "one-off"),
                             "expires_in": data.get("expires_in", 84000),
-                            "auto_groups": data.get("auto_groups", []),
+                            "auto_groups": [netbird_groups[group]["id"] for group in data.get("auto_groups", []) if group in netbird_groups],
                             "usage_limit": data.get("usage_limit", 1),
                         },
                     )
