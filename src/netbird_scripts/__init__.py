@@ -171,6 +171,24 @@ def get_netbird_peers(config, type="all", index_by="id"):
             netbird_peers[peer[index_by]] = peer
     return netbird_peers
 
+def netbird_policy_needs_update(actual, expected):
+    if actual["description"] != expected["description"]:
+        return True
+    actual_rule = actual["rules"][0]
+    if actual_rule["protocol"] != expected["proto"]:
+        return True
+    if actual_rule["ports"] != expected["ports"]:
+        return True
+    if actual_rule["destinations"] != expected["destination_group_ids"]:
+        return True
+    if actual_rule["sources"] != expected["source_group_ids"]:
+        return True
+    if actual_rule.get("destinationResource", {}) != expected.get("destinationResource", {}):
+        return True
+    if actual_rule.get("sourceResource", {}) != expected.get("sourceResource", {}):
+        return True
+    return False
+
 def netbird_group_needs_update(group, expected_peers):
     if len(expected_peers) != group["peers_count"]:
         return True
