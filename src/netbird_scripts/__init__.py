@@ -153,7 +153,7 @@ def get_netbird_groups(config):
         netbird_groups[group["name"]] = group
     return netbird_groups
 
-def get_netbird_peers(config):
+def get_netbird_peers(config, type="all"):
     try:
         data = requests.get(
             f"https://{config['public_fqdn']}/api/peers",
@@ -163,7 +163,12 @@ def get_netbird_peers(config):
         sys.exit(f"Failed to fetch peers from Netbird API: {e}")
     netbird_peers = {}
     for peer in data:
-        netbird_peers[peer["id"]] = peer
+        if type == "all":
+            netbird_peers[peer["id"]] = peer
+        elif type == "system" and peer["user_id"] == "":
+            netbird_peers[peer["id"]] = peer
+        elif type == "user" and peer["user_id"] != "":
+            netbird_peers[peer["id"]] = peer
     return netbird_peers
 
 def netbird_group_needs_update(group, expected_peers):
@@ -327,7 +332,7 @@ def setup_ldap():
     except Exception as e:
         sys.exit(f"Failed to connect to LDAP server: {e}")
 
-def manage_groups():
+def manage_user_groups():
     global config
     global ldapconn
 
@@ -336,7 +341,7 @@ def manage_groups():
 
     netbird_groups = get_netbird_groups(config)
     netbird_users_by_email = get_netbird_users(config)
-    netbird_peers = get_netbird_peers(config)
+    netbird_peers = get_netbird_peers(config, "user")
     ldap_groups = config.get("ldap_sync_groups", [])
     user_peers = {}
     for peer_id, peer in netbird_peers.items():

@@ -15,7 +15,9 @@ dependencies = [
 [project.scripts]
 nb_setup_keys = "netbird_scripts:manage_setup_keys"
 nb_user_mgmt = "netbird_scripts:manage_users"
-nb_group_mgmt = "netbird_scripts:manage_groups"
+nb_user_group_mgmt = "netbird_scripts:manage_user_groups"
+nb_policy_mgmt = "netbird_scripts:manage_policies"
+nb_sys_group_mgmt = "netbird_scripts:manage_sys_groups"
 netbird_sync = "netbird_scripts.netbird_sync:main"
 nb_backup = "netbird_scripts.nb_backup:main"
 
