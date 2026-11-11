@@ -350,8 +350,8 @@ def manage_sys_groups():
             if data["name"] in netbird_groups:
                 if netbird_group_needs_update(netbird_groups[data["name"]], group_peers):
                     update_netbird_group(config, netbird_groups[data["name"]]["id"], data["name"], group_peers)
-                else:
-                    create_netbird_group(config, data["name"], group_peers)
+            else:
+                create_netbird_group(config, data["name"], group_peers)
 
 def manage_user_groups():
     global config
