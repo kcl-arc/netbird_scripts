@@ -153,7 +153,7 @@ def get_netbird_groups(config):
         netbird_groups[group["name"]] = group
     return netbird_groups
 
-def get_netbird_peers(config, type="all"):
+def get_netbird_peers(config, type="all", index_by="id"):
     try:
         data = requests.get(
             f"https://{config['public_fqdn']}/api/peers",
@@ -164,11 +164,11 @@ def get_netbird_peers(config, type="all"):
     netbird_peers = {}
     for peer in data:
         if type == "all":
-            netbird_peers[peer["id"]] = peer
+            netbird_peers[peer[index_by]] = peer
         elif type == "system" and peer["user_id"] == "":
-            netbird_peers[peer["id"]] = peer
+            netbird_peers[peer[index_by]] = peer
         elif type == "user" and peer["user_id"] != "":
-            netbird_peers[peer["id"]] = peer
+            netbird_peers[peer[index_by]] = peer
     return netbird_peers
 
 def netbird_group_needs_update(group, expected_peers):
@@ -331,6 +331,27 @@ def setup_ldap():
         ldapconn.simple_bind_s(config['ldap_username'], config['ldap_password'])
     except Exception as e:
         sys.exit(f"Failed to connect to LDAP server: {e}")
+
+def manage_sys_groups():
+    global config
+
+    setup()
+
+    netbird_peers = get_netbird_peers(config, "system", "name")
+    netbird_groups = get_netbird_groups(config)
+    for entry in os.scandir("/etc/netbird/groups"):
+        if entry.is_file() and entry.name.endswith(".yaml"):
+            group_peers = []
+            with open(entry.path) as fh:
+                data = yaml.safe_load(fh)
+            for peer_name in data["members"]:
+                if peer_name in netbird_peers:
+                    group_peers.append(netbird_peers[peer_name]["id"])
+            if data["name"] in netbird_groups:
+                if netbird_group_needs_update(netbird_groups[data["name"]], group_peers):
+                    update_netbird_group(config, netbird_groups[data["name"]]["id"], data["name"], group_peers)
+                else:
+                    create_netbird_group(config, data["name"], group_peers)
 
 def manage_user_groups():
     global config
