@@ -581,7 +581,7 @@ def manage_policies():
                 sys.stderr.write(f"Failed to load policy file {entry.path}: {e}\n")
                 continue
 
-            policy = build_netbird_policy()
+            policy = build_netbird_policy(**data)
             if data["name"] in netbird_policies:
                 pass
             else:
