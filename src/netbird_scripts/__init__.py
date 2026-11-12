@@ -138,6 +138,7 @@ def get_netbird_network_resources(config):
     try:
         result = requests.get(
             f"https://{config['public_fqdn']}/api/networks",
+            headers={"Authorization": f"Bearer {config['api_key']}"},
         )
         result.raise_for_status()
         for network in result.json():
