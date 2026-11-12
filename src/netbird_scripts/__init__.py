@@ -1,4 +1,5 @@
 import argparse
+import json
 import ldap
 import os
 import requests
@@ -70,10 +71,12 @@ def query_ldap_with_paging(
 
 def get_netbird_users(config):
     try:
-        data = requests.get(
+        result = requests.get(
             f"https://{config['public_fqdn']}/api/users",
             headers={"Authorization": f"Bearer {config['api_key']}"},
-        ).json()
+        )
+        result.raise_for_status()
+        data = result.json()
     except Exception as e:
         sys.exit(f"Failed to fetch users from Netbird API: {e}")
     netbird_users = {}
@@ -94,16 +97,11 @@ def create_netbird_group(config, group_name, peer_ids, resources=[]):
                 "resources": resources,
             },
         )
+        result.raise_for_status()
     except Exception as e:
         syslog.syslog(
             syslog.LOG_ERR,
-            f"Failed to create group {group_name} via Netbird API: {e}",
-        )
-        return False
-    if result.status_code != 200:
-        syslog.syslog(
-            syslog.LOG_ERR,
-            f"Failed to create group {group_name} via Netbird API: {result.text}",
+            f"Failed to create group {group_name}: {e}",
         )
         return False
     syslog.syslog(
@@ -122,16 +120,11 @@ def update_netbird_group(config, group_id, group_name, peer_ids):
                 "peers": peer_ids,
             },
         )
+        result.raise_for_status()
     except Exception as e:
         syslog.syslog(
             syslog.LOG_ERR,
-            f"Failed to update group {group_name} via Netbird API: {e}",
-        )
-        return False
-    if result.status_code != 200:
-        syslog.syslog(
-            syslog.LOG_ERR,
-            f"Failed to update group {group_name} via Netbird API: {result.text}",
+            f"Failed to update group {group_name}: {e}",
         )
         return False
     syslog.syslog(
@@ -140,12 +133,52 @@ def update_netbird_group(config, group_id, group_name, peer_ids):
     )
     return True
 
+def get_netbird_network_resources(config):
+    resources = {}
+    try:
+        result = requests.get(
+            f"https://{config['public_fqdn']}/api/networks",
+        )
+        result.raise_for_status()
+        for network in result.json():
+            if "resources" in network:
+                for resource_id in network["resources"]:
+                    result = requests.get(
+                        f"https://{config['public_fqdn']}/api/networks/{network['id']}/resources/{resource_id}",
+                        headers={"Authorization": f"Bearer {config['api_key']}"},
+                    )
+                    result.raise_for_status()
+                    resource = result.json()
+                    if resource["type"] not in resources:
+                        resources[resource["type"]] = []
+                    resources[resource["type"]][resource["name"]] = resource
+    except Exception as e:
+        sys.exit(f"Failed to fetch network resources from Netbird API: {e}")
+    return resources
+
+def get_netbird_policies(config):
+    try:
+        result = requests.get(
+            f"https://{config['public_fqdn']}/api/policies",
+            headers={"Authorization": f"Bearer {config['api_key']}"},
+        )
+        result.raise_for_status()
+        data = result.json()
+    except Exception as e:
+        sys.exit(f"Failed to fetch policies from Netbird API: {e}")
+    netbird_policies = {}
+    for policy in data:
+        netbird_policies[policy["name"]] = policy
+    return netbird_policies
+
 def get_netbird_groups(config):
     try:
-        data = requests.get(
+        result = requests.get(
             f"https://{config['public_fqdn']}/api/groups",
             headers={"Authorization": f"Bearer {config['api_key']}"},
-        ).json()
+        )
+        result.raise_for_status()
+        data = result.json()
     except Exception as e:
         sys.exit(f"Failed to fetch groups from Netbird API: {e}")
     netbird_groups = {}
@@ -155,10 +188,12 @@ def get_netbird_groups(config):
 
 def get_netbird_peers(config, type="all", index_by="id"):
     try:
-        data = requests.get(
+        result = requests.get(
             f"https://{config['public_fqdn']}/api/peers",
             headers={"Authorization": f"Bearer {config['api_key']}"},
-        ).json()
+        )
+        result.raise_for_status()
+        data = result.json()
     except Exception as e:
         sys.exit(f"Failed to fetch peers from Netbird API: {e}")
     netbird_peers = {}
@@ -174,14 +209,22 @@ def get_netbird_peers(config, type="all", index_by="id"):
 def netbird_policy_needs_update(actual, expected):
     if actual["description"] != expected["description"]:
         return True
+    if not actual["enabled"]:
+        return True
     actual_rule = actual["rules"][0]
-    if actual_rule["protocol"] != expected["proto"]:
+    if actual_rule["action"] != "accept":
+        return True
+    if actual_rule["bidirectional"]:
+        return True
+    if not actual_rule["enabled"]:
+        return True
+    if actual_rule["protocol"] != expected["protocol"]:
         return True
     if actual_rule["ports"] != expected["ports"]:
         return True
-    if actual_rule["destinations"] != expected["destination_group_ids"]:
+    if actual_rule["destinations"] != expected["destinations"]:
         return True
-    if actual_rule["sources"] != expected["source_group_ids"]:
+    if actual_rule["sources"] != expected["sources"]:
         return True
     if actual_rule.get("destinationResource", {}) != expected.get("destinationResource", {}):
         return True
@@ -199,6 +242,184 @@ def netbird_group_needs_update(group, expected_peers):
             if peer["id"] not in expected_peers:
                 return True
     return False
+
+def build_netbird_policy(
+    name,
+    description,
+    protocol,
+    ports,
+    source_groups,
+    source_host,
+    source_peer,
+    source_subnet,
+    destination_groups,
+    destination_host,
+    destination_peer,
+    destination_subnet,
+):
+    rule = {
+        "name": name,
+        "description": description,
+        "enabled": True,
+        "action": "accept",
+        "bidirectional": False,
+        "protocol": protocol,
+    }
+
+    if ports:
+        rule["ports"] = ports
+
+    if source_groups or destination_groups:
+        groups = get_netbird_groups(config)
+
+        if source_groups:
+            source_group_ids = [groups[group]["id"] for group in source_groups if group in groups]
+            rule["sources"] = source_group_ids
+
+        if destination_groups:
+            destination_group_ids = [groups[group]["id"] for group in destination_groups if group in groups]
+            rule["destinations"] = destination_group_ids
+
+    if source_host or source_peer or source_subnet or destination_host or destination_peer or destination_subnet:
+        network_resources = get_netbird_network_resources(config)
+
+        if source_host:
+            rule["sourceResource"] = {
+                "type": "host",
+                "id": network_resources["host"][source_host]["id"],
+            }
+        elif source_peer:
+            rule["sourceResource"] = {
+                "type": "peer",
+                "id": network_resources["peer"][source_peer]["id"],
+            }
+        elif source_subnet:
+            rule["sourceResource"] = {
+                "type": "subnet",
+                "id": network_resources["subnet"][source_subnet]["id"],
+            }
+
+        if destination_host:
+            rule["destinationResource"] = {
+                "type": "host",
+                "id": network_resources["host"][destination_host]["id"],
+            }
+        elif destination_peer:
+            rule["destinationResource"] = {
+                "type": "peer",
+                "id": network_resources["peer"][destination_peer]["id"],
+            }
+        elif destination_subnet:
+            rule["destinationResource"] = {
+                "type": "subnet",
+                "id": network_resources["subnet"][destination_subnet]["id"],
+            }
+
+    return {
+        "name": name,
+        "description": description,
+        "enabled": True,
+        "rules": [rule],
+    }
+
+def update_netbird_policy(
+    config,
+    policy_id,
+    name,
+    description,
+    protocol,
+    ports,
+    source_groups,
+    source_host,
+    source_peer,
+    source_subnet,
+    destination_groups,
+    destination_host,
+    destination_peer,
+    destination_subnet,
+):
+    policy = build_netbird_policy(
+        name,
+        description,
+        protocol,
+        ports,
+        source_groups,
+        source_host,
+        source_peer,
+        source_subnet,
+        destination_groups,
+        destination_host,
+        destination_peer,
+        destination_subnet,
+    )
+
+    try:
+        result = requests.put(
+            f"https://{config['public_fqdn']}/api/policies/{policy_id}",
+            headers={"Authorization": f"Bearer {config['api_key']}"},
+            json=policy
+        )
+        result.raise_for_status()
+    except Exception as e:
+        syslog.syslog(
+            syslog.LOG_ERR,
+            f"Failed to update policy {name}: {e}",
+        )
+        return False
+    syslog.syslog(
+        syslog.LOG_INFO,
+        f"Updated policy {name} with config {json.dumps(policy)}",
+    )
+    return True
+
+def create_netbird_policy(
+    config,
+    name,
+    description,
+    protocol,
+    ports,
+    source_groups,
+    source_host,
+    source_peer,
+    source_subnet,
+    destination_groups,
+    destination_host,
+    destination_peer,
+    destination_subnet,
+):
+    policy = build_netbird_policy(
+        name,
+        description,
+        protocol,
+        ports,
+        source_groups,
+        source_host,
+        source_peer,
+        source_subnet,
+        destination_groups,
+        destination_host,
+        destination_peer,
+        destination_subnet,
+    )
+
+    try:
+        result = requests.post(
+            f"https://{config['public_fqdn']}/api/policies",
+            headers={"Authorization": f"Bearer {config['api_key']}"},
+            json=policy
+        )
+        result.raise_for_status()
+    except Exception as e:
+        syslog.syslog(
+            syslog.LOG_ERR,
+            f"Failed to create policy {name}: {e}",
+        )
+        return False
+    syslog.syslog(
+        syslog.LOG_INFO,
+        f"Created policy {name} with config {json.dumps(policy)}",
+    )
+    return True
 
 def get_ldap_group_members(ldapconn, config, group_name):
     group_dn = f"cn={group_name},{config['ldap_groups_ou']}"
@@ -228,16 +449,11 @@ def create_netbird_group(config, group_name, peer_ids, resources=[]):
                 "resources": resources,
             },
         )
+        result.raise_for_status()
     except Exception as e:
         syslog.syslog(
             syslog.LOG_ERR,
-            f"Failed to create group {group_name} via Netbird API: {e}",
-        )
-        return False
-    if result.status_code != 200:
-        syslog.syslog(
-            syslog.LOG_ERR,
-            f"Failed to create group {group_name} via Netbird API: {result.text}",
+            f"Failed to create group {group_name}: {e}",
         )
         return False
     syslog.syslog(
@@ -315,7 +531,7 @@ def manage_setup_keys():
                     )
                     result.raise_for_status()
                 except Exception as e:
-                    sys.stderr.write("Failed to create setup key %s via Netbird API: %s" % (data["name"], str(e)))
+                    sys.stderr.write("Failed to create setup key %s: %s" % (data["name"], str(e)))
                     continue
 
                 try:
@@ -350,6 +566,27 @@ def setup_ldap():
     except Exception as e:
         sys.exit(f"Failed to connect to LDAP server: {e}")
 
+def manage_policies():
+    global config
+
+    setup()
+
+    netbird_policies = get_netbird_policies(config)
+    for entry in os.scandir("/etc/netbird/policies"):
+        if entry.is_file() and entry.name.endswith(".yaml"):
+            try:
+                with open(entry.path) as fh:
+                    data = yaml.safe_load(fh)
+            except Exception as e:
+                sys.stderr.write(f"Failed to load policy file {entry.path}: {e}\n")
+                continue
+
+            policy = build_netbird_policy()
+            if data["name"] in netbird_policies:
+                pass
+            else:
+                create_netbird_policy()
+
 def manage_sys_groups():
     global config
 
@@ -360,8 +597,12 @@ def manage_sys_groups():
     for entry in os.scandir("/etc/netbird/groups"):
         if entry.is_file() and entry.name.endswith(".yaml"):
             group_peers = []
-            with open(entry.path) as fh:
-                data = yaml.safe_load(fh)
+            try:
+                with open(entry.path) as fh:
+                    data = yaml.safe_load(fh)
+            except Exception as e:
+                sys.stderr.write(f"Failed to load group file {entry.path}: {e}\n")
+                continue
             for peer_name in data["members"]:
                 if peer_name in netbird_peers:
                     group_peers.append(netbird_peers[peer_name]["id"])
@@ -417,12 +658,7 @@ def manage_users():
                         f"https://{config['public_fqdn']}/api/users/{user['id']}/approve",
                         headers={"Authorization": f"Bearer {config['api_key']}"},
                     )
-                    if result.status_code != 200:
-                        syslog.syslog(
-                            syslog.LOG_ERR,
-                            f"Failed to approve user {user['email']}: {result.text}",
-                        )
-                        continue
+                    result.raise_for_status()
                 except Exception as e:
                     syslog.syslog(
                         syslog.LOG_ERR,
