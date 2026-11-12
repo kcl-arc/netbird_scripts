@@ -228,11 +228,13 @@ def netbird_policy_needs_update(actual, expected):
     if actual["rules"][0]["ports"] != expected["rules"][0]["ports"]:
         syslog.syslog(syslog.LOG_DEBUG, f"Policy ports mismatch: actual={actual['rules'][0]['ports']} expected={expected['rules'][0]['ports']}")
         return True
-    if actual["rules"][0]["destinations"] != expected["rules"][0]["destinations"]:
-        syslog.syslog(syslog.LOG_DEBUG, f"Policy destinations mismatch: actual={actual['rules'][0]['destinations']} expected={expected['rules'][0]['destinations']}")
+    actual_destinations = [dest['id'] for dest in actual['rules'][0]['destinations']]
+    if actual_destinations != expected["rules"][0]["destinations"]:
+        syslog.syslog(syslog.LOG_DEBUG, f"Policy destinations mismatch: actual={actual_destinations} expected={expected_destinations}")
         return True
-    if actual["rules"][0]["sources"] != expected["rules"][0]["sources"]:
-        syslog.syslog(syslog.LOG_DEBUG, f"Policy sources mismatch: actual={actual['rules'][0]['sources']} expected={expected['rules'][0]['sources']}")
+    actual_sources = [source['id'] for source in actual['rules'][0]['sources']]
+    if actual_sources != expected["rules"][0]["sources"]:
+        syslog.syslog(syslog.LOG_DEBUG, f"Policy sources mismatch: actual={actual_sources} expected={expected['rules'][0]['sources']}")
         return True
     if actual["rules"][0].get("destinationResource", {}) != expected["rules"][0].get("destinationResource", {}):
         syslog.syslog(syslog.LOG_DEBUG, f"Policy destinationResource mismatch: actual={actual['rules'][0]['destinationResource']} expected={expected['rules'][0]['destinationResource']}")
