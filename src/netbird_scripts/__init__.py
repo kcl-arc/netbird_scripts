@@ -322,37 +322,7 @@ def build_netbird_policy(
         "rules": [rule],
     }
 
-def update_netbird_policy(
-    config,
-    policy_id,
-    name,
-    description,
-    protocol,
-    ports,
-    source_groups,
-    source_host,
-    source_peer,
-    source_subnet,
-    destination_groups,
-    destination_host,
-    destination_peer,
-    destination_subnet,
-):
-    policy = build_netbird_policy(
-        name,
-        description,
-        protocol,
-        ports,
-        source_groups,
-        source_host,
-        source_peer,
-        source_subnet,
-        destination_groups,
-        destination_host,
-        destination_peer,
-        destination_subnet,
-    )
-
+def update_netbird_policy(config, policy_id, policy):
     try:
         result = requests.put(
             f"https://{config['public_fqdn']}/api/policies/{policy_id}",
@@ -363,45 +333,16 @@ def update_netbird_policy(
     except Exception as e:
         syslog.syslog(
             syslog.LOG_ERR,
-            f"Failed to update policy {name}: {e}",
+            f"Failed to update policy {policy['name']}: {e}",
         )
         return False
     syslog.syslog(
         syslog.LOG_INFO,
-        f"Updated policy {name} with config {json.dumps(policy)}",
+        f"Updated policy {policy['name']} with config {json.dumps(policy)}",
     )
     return True
 
-def create_netbird_policy(
-    config,
-    name,
-    description,
-    protocol,
-    ports,
-    source_groups,
-    source_host,
-    source_peer,
-    source_subnet,
-    destination_groups,
-    destination_host,
-    destination_peer,
-    destination_subnet,
-):
-    policy = build_netbird_policy(
-        name,
-        description,
-        protocol,
-        ports,
-        source_groups,
-        source_host,
-        source_peer,
-        source_subnet,
-        destination_groups,
-        destination_host,
-        destination_peer,
-        destination_subnet,
-    )
-
+def create_netbird_policy(config, policy):
     try:
         result = requests.post(
             f"https://{config['public_fqdn']}/api/policies",
@@ -412,12 +353,12 @@ def create_netbird_policy(
     except Exception as e:
         syslog.syslog(
             syslog.LOG_ERR,
-            f"Failed to create policy {name}: {e}",
+            f"Failed to create policy {policy['name']}: {e}",
         )
         return False
     syslog.syslog(
         syslog.LOG_INFO,
-        f"Created policy {name} with config {json.dumps(policy)}",
+        f"Created policy {policy['name']} with config {json.dumps(policy)}",
     )
     return True
 
@@ -566,6 +507,40 @@ def setup_ldap():
     except Exception as e:
         sys.exit(f"Failed to connect to LDAP server: {e}")
 
+def delete_netbird_policy(config, policy_id):
+    try:
+        result = requests.get(
+            f"https://{config['public_fqdn']}/api/policies/{policy_id}",
+            headers={"Authorization": f"Bearer {config['api_key']}"}
+        )
+        result.raise_for_status()
+        policy = result.json()
+    except Exception as e:
+        syslog.syslog(
+            syslog.LOG_ERR,
+            f"Failed to fetch policy {policy_id} from Netbird API: {e}",
+        )
+        return False
+
+    try:
+        result = requests.delete(
+            f"https://{config['public_fqdn']}/api/policies/{policy_id}",
+            headers={"Authorization": f"Bearer {config['api_key']}"}
+        )
+        result.raise_for_status()
+    except Exception as e:
+        syslog.syslog(
+            syslog.LOG_ERR,
+            f"Failed to delete policy {policy['name']} with ID {policy_id}: {e}",
+        )
+        return False
+
+    syslog.syslog(
+        syslog.LOG_INFO,
+        f"Deleted policy with ID {policy_id} and config {json.dumps(policy)}",
+    )
+    return True
+
 def manage_policies():
     global config
 
@@ -583,9 +558,19 @@ def manage_policies():
 
             policy = build_netbird_policy(**data)
             if data["name"] in netbird_policies:
-                pass
+                del(netbird_policies[data["name"]])
+                if netbird_policy_needs_update(netbird_policies[data["name"]], policy):
+                    update_netbird_policy(config, netbird_policies[data["name"]]["id"], policy)
             else:
-                create_netbird_policy()
+                create_netbird_policy(config, policy)
+
+    if config["enforce_policies"]:
+        for policy_name, policy in netbird_policies.items():
+            syslog.syslog(
+                syslog.LOG_INFO,
+                f"Deleting policy {policy_name} with ID {policy['id']} as it is not defined in /etc/netbird/policies",
+            )
+            #delete_netbird_policy(config, policy["id"])
 
 def manage_sys_groups():
     global config
