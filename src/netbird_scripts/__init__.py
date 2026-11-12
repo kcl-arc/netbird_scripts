@@ -208,26 +208,37 @@ def get_netbird_peers(config, type="all", index_by="id"):
 
 def netbird_policy_needs_update(actual, expected):
     if actual["description"] != expected["description"]:
+        syslog.syslog(syslog.LOG_DEBUG, f"Policy description mismatch: actual={actual['description']} expected={expected['description']}")
         return True
     if not actual["enabled"]:
+        syslog.syslog(syslog.LOG_DEBUG, f"Policy enabled mismatch: actual={actual['enabled']} expected={expected['enabled']}")
         return True
     if actual["rules"][0]["action"] != "accept":
+        syslog.syslog(syslog.LOG_DEBUG, f"Policy action mismatch: actual={actual['rules'][0]['action']} expected=accept")
         return True
     if actual["rules"][0]["bidirectional"]:
+        syslog.syslog(syslog.LOG_DEBUG, f"Policy bidirectional mismatch: actual={actual['rules'][0]['bidirectional']} expected=False")
         return True
     if not actual["rules"][0]["enabled"]:
+        syslog.syslog(syslog.LOG_DEBUG, f"Policy enabled mismatch: actual={actual['rules'][0]['enabled']} expected=True")
         return True
     if actual["rules"][0]["protocol"] != expected["rules"][0]["protocol"]:
+        syslog.syslog(syslog.LOG_DEBUG, f"Policy protocol mismatch: actual={actual['rules'][0]['protocol']} expected={expected['rules'][0]['protocol']}")
         return True
     if actual["rules"][0]["ports"] != expected["rules"][0]["ports"]:
+        syslog.syslog(syslog.LOG_DEBUG, f"Policy ports mismatch: actual={actual['rules'][0]['ports']} expected={expected['rules'][0]['ports']}")
         return True
     if actual["rules"][0]["destinations"] != expected["rules"][0]["destinations"]:
+        syslog.syslog(syslog.LOG_DEBUG, f"Policy destinations mismatch: actual={actual['rules'][0]['destinations']} expected={expected['rules'][0]['destinations']}")
         return True
     if actual["rules"][0]["sources"] != expected["rules"][0]["sources"]:
+        syslog.syslog(syslog.LOG_DEBUG, f"Policy sources mismatch: actual={actual['rules'][0]['sources']} expected={expected['rules'][0]['sources']}")
         return True
     if actual["rules"][0].get("destinationResource", {}) != expected["rules"][0].get("destinationResource", {}):
+        syslog.syslog(syslog.LOG_DEBUG, f"Policy destinationResource mismatch: actual={actual['rules'][0]['destinationResource']} expected={expected['rules'][0]['destinationResource']}")
         return True
     if actual["rules"][0].get("sourceResource", {}) != expected["rules"][0].get("sourceResource", {}):
+        syslog.syslog(syslog.LOG_DEBUG, f"Policy sourceResource mismatch: actual={actual['rules'][0]['sourceResource']} expected={expected['rules'][0]['sourceResource']}")
         return True
     return False
 
