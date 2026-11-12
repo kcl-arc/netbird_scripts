@@ -211,24 +211,23 @@ def netbird_policy_needs_update(actual, expected):
         return True
     if not actual["enabled"]:
         return True
-    actual_rule = actual["rules"][0]
-    if actual_rule["action"] != "accept":
+    if actual["rules"][0]["action"] != "accept":
         return True
-    if actual_rule["bidirectional"]:
+    if actual["rules"][0]["bidirectional"]:
         return True
-    if not actual_rule["enabled"]:
+    if not actual["rules"][0]["enabled"]:
         return True
-    if actual_rule["protocol"] != expected["protocol"]:
+    if actual["rules"][0]["protocol"] != expected["rules"][0]["protocol"]:
         return True
-    if actual_rule["ports"] != expected["ports"]:
+    if actual["rules"][0]["ports"] != expected["rules"][0]["ports"]:
         return True
-    if actual_rule["destinations"] != expected["destinations"]:
+    if actual["rules"][0]["destinations"] != expected["rules"][0]["destinations"]:
         return True
-    if actual_rule["sources"] != expected["sources"]:
+    if actual["rules"][0]["sources"] != expected["rules"][0]["sources"]:
         return True
-    if actual_rule.get("destinationResource", {}) != expected.get("destinationResource", {}):
+    if actual["rules"][0].get("destinationResource", {}) != expected["rules"][0].get("destinationResource", {}):
         return True
-    if actual_rule.get("sourceResource", {}) != expected.get("sourceResource", {}):
+    if actual["rules"][0].get("sourceResource", {}) != expected["rules"][0].get("sourceResource", {}):
         return True
     return False
 
