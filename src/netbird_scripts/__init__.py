@@ -558,9 +558,9 @@ def manage_policies():
 
             policy = build_netbird_policy(**data)
             if data["name"] in netbird_policies:
-                del(netbird_policies[data["name"]])
                 if netbird_policy_needs_update(netbird_policies[data["name"]], policy):
                     update_netbird_policy(config, netbird_policies[data["name"]]["id"], policy)
+                del(netbird_policies[data["name"]])
             else:
                 create_netbird_policy(config, policy)
 
