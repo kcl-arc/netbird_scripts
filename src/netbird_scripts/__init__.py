@@ -582,7 +582,7 @@ def manage_policies():
                 syslog.LOG_INFO,
                 f"Deleting policy {policy_name} with ID {policy['id']} as it is not defined in /etc/netbird/policies",
             )
-            #delete_netbird_policy(config, policy["id"])
+            delete_netbird_policy(config, policy["id"])
 
 def manage_sys_groups():
     global config
