@@ -151,7 +151,7 @@ def get_netbird_network_resources(config):
                     result.raise_for_status()
                     resource = result.json()
                     if resource["type"] not in resources:
-                        resources[resource["type"]] = []
+                        resources[resource["type"]] = {}
                     resources[resource["type"]][resource["name"]] = resource
     except Exception as e:
         sys.exit(f"Failed to fetch network resources from Netbird API: {e}")
@@ -231,7 +231,7 @@ def netbird_policy_needs_update(actual, expected):
         return True
     actual_destinations = [dest['id'] for dest in actual['rules'][0]['destinations']]
     if actual_destinations != expected["rules"][0]["destinations"]:
-        syslog.syslog(syslog.LOG_DEBUG, f"Policy destinations mismatch: actual={actual_destinations} expected={expected_destinations}")
+        syslog.syslog(syslog.LOG_DEBUG, f"Policy destinations mismatch: actual={actual_destinations} expected={expected['rules'][0]['destinations']}")
         return True
     actual_sources = [source['id'] for source in actual['rules'][0]['sources']]
     if actual_sources != expected["rules"][0]["sources"]:
